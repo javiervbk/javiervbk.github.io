@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Explainable retrieval of Mesoamerican figurines</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Project page and interactive demo: visual similarity retrieval of Mesoamerican archaeological figurines with DINOv2 and local correspondences, on 1,000 pieces.">
+<meta name="robots" content="noimageindex">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://javiervbk.github.io/figurillas/">
+<meta property="og:image" content="https://javiervbk.github.io/figurillas/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="Explainable visual similarity retrieval of Mesoamerican archaeological figurines">
+<meta property="og:description" content="Interactive demo on 1,000 pieces: the closest figurines to a given one and the regions that correspond between them.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%236E1A36'/%3E%3Cpath d='M9 10 23 13M9 17l14 2M10 24l12 1' stroke='%23fff' stroke-width='1.6'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='9' cy='10' r='2.6'/%3E%3Ccircle cx='9' cy='17' r='2.6'/%3E%3Ccircle cx='10' cy='24' r='2.6'/%3E%3Ccircle cx='23' cy='13' r='2.6'/%3E%3Ccircle cx='23' cy='19' r='2.6'/%3E%3Ccircle cx='22' cy='25' r='2.6'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script>
+(function () {
+  var l; try { l = localStorage.getItem('figurines-lang'); } catch (e) {}
+  l = (location.search.match(/[?&]lang=(en|es)\b/) || [])[1] || l || (/^es/i.test(navigator.language || '') ? 'es' : 'en');
+  document.documentElement.lang = l;
+})();
+</script>
+</head>
+<body>
+
+<header class="band top">
+  <div class="in head">
+    <button id="lang" type="button"><span class="en">Español</span><span class="es">English</span></button>
+    <h1>Explainable Visual Similarity Retrieval of Mesoamerican Archaeological Figurines Using <span class="nb">Self-Supervised</span> Vision Transformers</h1>
+    <p class="es sub">Recuperación explicable por similitud visual de figurillas arqueológicas mesoamericanas con transformadores de visión autosupervisados</p>
+    <div class="who">
+      <p class="authors"><a href="https://orcid.org/0009-0002-9825-0122">Javier Villalobos Badillo</a>, <a href="https://orcid.org/0000-0001-9473-8927">Rodolfo Romero-Herrera</a>, <a href="https://orcid.org/0000-0002-2594-1945">Idalia Maldonado Castillo</a></p>
+      <p>Escuela Superior de Cómputo (ESCOM), Instituto Politécnico Nacional (IPN), <span class="en">Mexico City</span><span class="es">Ciudad de México</span></p>
+      <p><span class="en">Manuscript submitted to IEEE Latin America Transactions, under review</span><span class="es">Manuscrito enviado a IEEE Latin America Transactions, en revisión</span></p>
+    </div>
+    <p class="links"><a class="btn" href="#video">Video</a> <a class="btn" href="https://github.com/javiervbk/figurillas"><span class="en">Code</span><span class="es">Código</span></a> <a class="btn" href="#cite"><span class="en">Cite</span><span class="es">Citar</span></a></p>
+  </div>
+</header>
+
+<main>
+<section class="band gray" id="demo" aria-labelledby="h-demo">
+  <div class="in">
+    <div class="intro">
+      <h2 id="h-demo"><span class="en">Compare two figurines</span><span class="es">Compare dos figurillas</span></h2>
+      <p><span class="en">The system finds, in the inventory of Mexico’s National Institute of Anthropology and History (INAH), the pieces that look most like a given figurine, and joins the regions that correspond. Here you can try it on 1,000 pieces.</span><span class="es">El sistema encuentra, en el inventario del Instituto Nacional de Antropología e Historia (INAH), las piezas que más se parecen a una figurilla dada y une las regiones que se corresponden. Aquí puede probarlo con 1,000 piezas.</span></p>
+    </div>
+    <div class="chips row1" id="examples" role="group" aria-label="Examples">
+      <button type="button" data-ex="faces"><span class="en">Two faces</span><span class="es">Dos rostros</span></button>
+      <button type="button" data-ex="complete"><span class="en">Two complete figurines</span><span class="es">Dos figurillas completas</span></button>
+      <button type="button" data-ex="part"><span class="en">An incomplete piece and a complete one</span><span class="es">Una pieza incompleta y una completa</span></button>
+      <button type="button" data-ex="arrangement"><span class="en">Similar, with a different arrangement</span><span class="es">Parecidas, con otra disposición</span></button>
+      <button type="button" data-ex="fig3"><span class="en">The pair of Fig. 3 in the paper</span><span class="es">El par de la Fig. 3 del artículo</span></button>
+    </div>
+
+    <div class="lab">
+      <div class="bench">
+        <div class="stage" id="stage">
+          <figure><figcaption id="cq">&nbsp;</figcaption><div class="sq" id="sq"><img id="iq" alt="" width="1" height="1"></div></figure>
+          <figure><figcaption id="cr">&nbsp;</figcaption><div class="sq" id="sr"><img id="ir" alt="" width="1" height="1"></div></figure>
+          <canvas id="lines" aria-hidden="true"></canvas>
+        </div>
+        <p class="hint"><span class="en">Move the pointer over a piece, or touch it, to follow each region.</span><span class="es">Pase el cursor sobre una pieza, o tóquela, para seguir cada región.</span></p>
+        <div class="tools">
+          <div class="seg" role="group" id="mode" aria-label="Lines">
+            <button type="button" data-m="all"><i class="k both"></i><span class="en">All correspondences</span><span class="es">Todas las correspondencias</span></button>
+            <button type="button" data-m="in"><i class="k"></i><span class="en">Only spatially consistent</span><span class="es">Solo las consistentes</span></button>
+          </div>
+          <div class="acts">
+            <button type="button" id="swap"><span class="en">Use the result as the query</span><span class="es">Usar el resultado como consulta</span></button>
+            <button type="button" id="any"><span class="en">Another piece</span><span class="es">Otra pieza</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="read" id="read">
+        <dl>
+          <div><dt><span class="en">Cosine similarity</span><span class="es">Similitud coseno</span></dt><dd id="n-cos">–</dd><dd class="x"><span class="en">It sets the order of the results.</span><span class="es">Determina el orden de los resultados.</span></dd></div>
+          <div><dt><span class="en">Correspondences</span><span class="es">Correspondencias</span></dt><dd id="n-all">–</dd><dd class="x"><span class="en">Patches of the two images that choose each other as the most similar.</span><span class="es">Parches de las dos imágenes que se eligen entre sí como los más parecidos.</span></dd></div>
+          <div><dt><span class="en">Spatially consistent</span><span class="es">Espacialmente consistentes</span></dt><dd id="n-in">–</dd><dd class="x"><span class="en">They fit a single change of position, size and rotation.</span><span class="es">Se ajustan a un mismo cambio de posición, tamaño y giro.</span></dd></div>
+        </dl>
+        <div class="meter">
+          <p id="f-line" aria-live="polite">&nbsp;</p>
+          <svg id="meter" viewBox="0 0 300 74" aria-hidden="true"></svg>
+          <div><p class="x" id="f-curve">&nbsp;</p><p class="x" id="f-note">&nbsp;</p></div>
+        </div>
+      </div>
+      <div class="ten">
+        <h3><span class="en">The ten closest pieces</span><span class="es">Las diez piezas más cercanas</span></h3>
+        <p class="under"><span class="en">Ordered by cosine similarity among the other 999 pieces of this page.</span><span class="es">Ordenadas por similitud coseno entre las otras 999 piezas de esta página.</span></p>
+        <div class="strip" id="strip"></div>
+      </div>
+    </div>
+
+    <h2 id="h-wall"><span class="en">Choose another piece</span><span class="es">Elija otra pieza</span></h2>
+    <div class="chips" id="filters" role="group" aria-labelledby="h-wall"></div>
+    <div class="wall" id="wall"></div>
+    <p class="more"><button type="button" id="more"></button></p>
+    <noscript><p>This demo needs JavaScript. / Este demo necesita JavaScript.</p></noscript>
+  </div>
+</section>
+
+<section class="band" id="method" aria-labelledby="h-method">
+  <div class="in">
+    <h2 id="h-method"><span class="en">How it works</span><span class="es">Cómo funciona</span></h2>
+    <p class="lead"><span class="en">The system has six modules. The example is the query of Figs. 2 and 3 of the paper. The catalog takes no part in the search; it is only used to evaluate the results.</span><span class="es">El sistema tiene seis módulos. El ejemplo es la consulta de las Figs. 2 y 3 del artículo. El catálogo no interviene en la búsqueda; solo se usa para evaluar los resultados.</span></p>
+    <ol class="steps">
+      <li><div class="pic photo"><img src="img/method/photo.webp" width="540" height="720" loading="lazy" alt=""><i class="box"></i></div>
+        <h3>1. <span class="en">Detection</span><span class="es">Detección</span></h3>
+        <p><span class="en">A detector trained on 415 annotated photographs locates each figurine and crops it.</span><span class="es">Un detector entrenado con 415 fotografías anotadas localiza cada figurilla y la recorta.</span></p></li>
+      <li><div class="pic"><img src="img/method/segmented.webp" width="416" height="576" loading="lazy" alt=""></div>
+        <h3>2. <span class="en">Segmentation</span><span class="es">Segmentación</span></h3>
+        <p><span class="en">The piece is separated from its background and placed on a neutral gray.</span><span class="es">La pieza se separa del fondo y se coloca sobre un gris neutro.</span></p></li>
+      <li><div class="pic"><img class="vec" src="img/method/vector.webp" width="160" height="480" loading="lazy" alt=""></div>
+        <h3>3. <span class="en">Encoding</span><span class="es">Codificación</span></h3>
+        <p><span class="en">DINOv2, a vision transformer trained without labels, summarizes the image in 768 numbers.</span><span class="es">DINOv2, un transformador de visión entrenado sin etiquetas, resume la imagen en 768 números.</span></p></li>
+      <li><div class="pic index" id="mini-index"></div>
+        <h3>4. <span class="en">Index</span><span class="es">Índice</span></h3>
+        <p><span class="en">The index keeps the descriptors of 29,607 crops, each linked to its photograph and its inventory record.</span><span class="es">El índice guarda los descriptores de 29,607 recortes, cada uno ligado a su fotografía y a su ficha de inventario.</span></p></li>
+      <li><div class="pic found" id="mini-search"></div>
+        <h3>5. <span class="en">Search</span><span class="es">Búsqueda</span></h3>
+        <p><span class="en">The query is compared with the whole index, and the pieces with the highest cosine similarity are returned.</span><span class="es">La consulta se compara con todo el índice y se devuelven las piezas con mayor similitud coseno.</span></p></li>
+      <li><div class="pic pair" id="mini-pair"><img alt="" width="1" height="1"><img alt="" width="1" height="1"><canvas aria-hidden="true"></canvas></div>
+        <h3>6. <span class="en">Local explanation</span><span class="es">Explicación local</span></h3>
+        <p><span class="en">Each image is divided into 37 × 37 patches. Patches that choose each other are joined, and one change of position, size and rotation is fitted to as many of them as possible.</span><span class="es">Cada imagen se divide en 37 × 37 parches. Se unen los que se eligen entre sí y se ajusta un cambio de posición, tamaño y giro que cumplan tantos como sea posible.</span></p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band warm" id="results" aria-labelledby="h-results">
+  <div class="in">
+    <h2 id="h-results"><span class="en">Results of the paper</span><span class="es">Resultados del artículo</span></h2>
+    <div class="charts">
+     <div>
+      <article>
+        <h3><span class="en">DINOv2 obtains the highest precision of the four encoders</span><span class="es">DINOv2 obtiene la mayor precisión de los cuatro codificadores</span></h3>
+        <p><span class="en">Proportion of 460 labeled crops whose closest piece belongs to the same morphological category (P@1). Each dot is one way of preparing the image, unsegmented or with one of three segmenters, which do not change the precision significantly.</span><span class="es">Proporción de 460 recortes etiquetados cuya pieza más cercana pertenece a la misma categoría morfológica (P@1). Cada punto es una forma de preparar la imagen, sin segmentar o con uno de tres segmentadores, que no cambian la precisión de manera significativa.</span></p>
+        <div class="chart" id="c-enc"></div>
+      </article>
+      <article>
+        <h3><span class="en">Spatial consistency accompanies visual similarity</span><span class="es">La consistencia espacial acompaña a la similitud visual</span></h3>
+        <p><span class="en">Of 148,419 pairs of neighbors in the index, 15.0 % exceed 0.444, the value that only 5 % of the reference pairs exceed. They are candidates for closer inspection; the paper does not establish what they represent.</span><span class="es">De 148,419 pares de vecinos del índice, el 15.0 % supera 0.444, el valor que solo supera el 5 % de los pares de referencia. Son candidatos a una inspección más detenida; el artículo no establece qué representan.</span></p>
+        <div class="chart" id="c-spa"></div>
+      </article>
+     </div>
+     <div>
+      <article>
+        <h3><span class="en">Pieces of the same style appear 7 to 257 times more often than by chance</span><span class="es">Las piezas del mismo estilo aparecen de 7 a 257 veces más de lo esperado por azar</span></h3>
+        <p><span class="en">Share of the same style among the first ten results, divided by the share of that style in the index. The styles come from the INAH catalog. Logarithmic scale; in parentheses, the number of queries.</span><span class="es">Proporción del mismo estilo entre los diez primeros resultados, dividida entre la proporción de ese estilo en el índice. Los estilos provienen del catálogo del INAH. Escala logarítmica; entre paréntesis, el número de consultas.</span></p>
+        <div class="chart" id="c-sty"></div>
+      </article>
+      <article>
+        <h3><span class="en">Detection and segmentation run on a tablet in 465 to 612 ms</span><span class="es">La detección y la segmentación se ejecutan en una tableta en 465 a 612 ms</span></h3>
+        <p><span class="en">Median inference time per figurine on a Galaxy Tab S9, with two input sizes of the detector. The encoder exceeds the size budget set for the device and is assigned to a server.</span><span class="es">Mediana del tiempo de inferencia por figurilla en una Galaxy Tab S9, con dos tamaños de entrada del detector. El codificador excede el presupuesto de tamaño fijado para el dispositivo y se asigna a un servidor.</span></p>
+        <div class="chart" id="c-tab"></div>
+      </article>
+     </div>
+    </div>
+  </div>
+</section>
+
+<section class="band top" id="video" aria-labelledby="h-video">
+  <div class="in two">
+    <div>
+      <h2 id="h-video"><span class="en">Video abstract</span><span class="es">Resumen en video</span></h2>
+      <p><span class="en">Two and a half minutes, in English, with subtitles.</span><span class="es">Dos minutos y medio, en inglés, con subtítulos.</span></p>
+      <p><a class="btn" href="https://youtu.be/aRYfSGPWBaA"><span class="en">Watch on YouTube</span><span class="es">Ver en YouTube</span></a></p>
+    </div>
+    <div class="film" id="film"><button type="button" id="play"><img src="img/method/video.webp" width="1280" height="720" loading="lazy" alt=""><i></i></button></div>
+  </div>
+</section>
+
+<section class="band" id="sample" aria-labelledby="h-sample">
+  <div class="in two text">
+    <div>
+      <h2 id="h-sample"><span class="en">About this sample</span><span class="es">Sobre esta muestra</span></h2>
+      <p><span class="en">The 1,000 pieces come from the 36,837 crops of the paper. We kept the crops of the index that are large enough and well segmented, one per inventory number, which leaves 15,214. They were divided into 126 groups by visual similarity, and from 115 of them we took the most central piece and the seven closest to it. The other 80 pieces are ten examples from the figures of the paper with their neighbors.</span><span class="es">Las 1,000 piezas provienen de los 36,837 recortes del artículo. Se conservaron los recortes del índice con tamaño suficiente y buena segmentación, uno por número de inventario, lo que deja 15,214. Se repartieron en 126 grupos por similitud visual y de 115 de ellos se tomó la pieza más central y las siete más cercanas a ella. Las otras 80 piezas son diez ejemplos de las figuras del artículo con sus vecinos.</span></p>
+      <p><span class="en">Objects that are not archaeological figurines, incomplete segmentations and pieces with legible labels were removed by hand, and remains of cards and scale bars were erased. The sample is therefore cleaner than the index of the paper, which has no quality filter.</span><span class="es">Se retiraron a mano los objetos que no son figurillas arqueológicas, las segmentaciones incompletas y las piezas con etiquetas legibles, y se borraron restos de tarjetas y de escalas. Por ello, la muestra es más limpia que el índice del artículo, que no tiene filtro de calidad.</span></p>
+      <p><span class="en">The descriptors and the cosine values are those of the paper, but the search covers only these 1,000 pieces, so the closest piece of the whole collection may not be here.</span><span class="es">Los descriptores y los cosenos son los del artículo, pero la búsqueda abarca solo estas 1,000 piezas, de modo que la pieza más cercana de toda la colección puede no estar aquí.</span></p>
+    </div>
+    <div>
+      <h2><span class="en">How to read the results</span><span class="es">Cómo leer los resultados</span></h2>
+      <ul>
+        <li><span class="en">The correspondences are computed from the patches and not from the descriptor that orders the results. They describe similar regions; they do not indicate which one determined the order.</span><span class="es">Las correspondencias se calculan con los parches y no con el descriptor que ordena los resultados. Describen regiones parecidas; no indican cuál determinó el orden.</span></li>
+        <li><span class="en">The reference pairs are 10,000 pairs of different pieces with a cosine between 0.60 and 0.75. Most results on this page are more similar than that, so values above the threshold are more frequent among them.</span><span class="es">Los pares de referencia son 10,000 pares de piezas distintas con un coseno entre 0.60 y 0.75. La mayoría de los resultados de esta página son más parecidos, por lo que entre ellos son más frecuentes los valores por encima del umbral.</span></li>
+        <li><span class="en">The transformation is fitted from the query to the result. If the two pieces exchange roles, the correspondences are the same, although the value of f can change.</span><span class="es">La transformación se ajusta de la consulta al resultado. Si las dos piezas intercambian su papel, las correspondencias son las mismas, aunque el valor de f puede cambiar.</span></li>
+        <li><span class="en">A high spatial consistency marks a pair to examine more closely. It does not prove that the pieces share a mold, a workshop or an origin.</span><span class="es">Una consistencia espacial alta señala un par que conviene examinar más de cerca. No prueba que las piezas compartan molde, taller u origen.</span></li>
+        <li><span class="en">Visual similarity is not cultural, chronological or functional identity. The system proposes candidates; their interpretation belongs to the specialist.</span><span class="es">La similitud visual no equivale a identidad cultural, cronológica o funcional. El sistema propone candidatos; su interpretación corresponde al especialista.</span></li>
+        <li><span class="en">The style names are those recorded in the catalog, and appear only for the nine styles evaluated in the paper.</span><span class="es">Los nombres de estilo son los registrados en el catálogo y aparecen solo para los nueve estilos evaluados en el artículo.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band warm" id="cite" aria-labelledby="h-cite">
+  <div class="in">
+    <h2 id="h-cite"><span class="en">How to cite</span><span class="es">Cómo citar</span></h2>
+    <pre id="bib">@unpublished{villalobos2026figurines,
+  author = {Villalobos Badillo, Javier and Romero-Herrera, Rodolfo and Maldonado Castillo, Idalia},
+  title  = {Explainable Visual Similarity Retrieval of Mesoamerican Archaeological Figurines
+            Using Self-Supervised Vision Transformers},
+  note   = {Manuscript submitted to IEEE Latin America Transactions},
+  year   = {2026}
+}</pre>
+    <p><button type="button" class="solid" id="copy"><span class="en">Copy</span><span class="es">Copiar</span></button> <span id="copied" role="status"></span></p>
+  </div>
+</section>
+</main>
+
+<footer class="band top">
+  <div class="in foot">
+    <p><span class="en">Photographs: Instituto Nacional de Antropología e Historia (INAH), Mexico. Their reproduction requires the authorization of the Institute. The pieces are numbered from 1 to 1,000 for this page only.</span><span class="es">Fotografías: Instituto Nacional de Antropología e Historia (INAH), México. Su reproducción requiere la autorización del Instituto. Las piezas se numeran del 1 al 1,000 solo para esta página.</span></p>
+    <p><span class="en">The authors thank INAH for access to the inventory images used in this work.</span><span class="es">Los autores agradecen al INAH el acceso a las imágenes de inventario utilizadas en este trabajo.</span></p>
+  </div>
+</footer>
+
+<div id="tip" role="tooltip" hidden></div>
+<script src="data/pieces.js"></script>
+<script src="data/results.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>
